@@ -37,3 +37,51 @@ Rplots.pdf
 # Assignment 13: rendered Quarto output, regenerated from price_effect.qmd
 price_effect.html
 price_effect_files/
+
+# ------------------------------------------------------------------
+# Final Project (The Handover): raw files, secrets, build products
+# Rule: raw data, databases, credentials and generated working folders
+# never enter version control. One defended exception (Part E):
+# the committed release artifact annual_report.html, NOT ignored here.
+# ------------------------------------------------------------------
+
+# Raw source files, anywhere in the tree (never modified, never committed)
+trips_*.csv
+rides_2026.csv
+weather_knoxville_daily.csv
+stations*.xlsx
+*.xlsx
+*.zip
+
+# Credentials and secrets (starter-pack handover/.env holds live production keys)
+.env
+.env.*
+!.env.example
+handover/
+*token*.txt
+*secret*
+*.pem
+*.key
+
+# Databases and SQLite side files (the warehouse is a build product)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Pipeline working folders (rebuilt by build_all.sh)
+/data/
+/incoming/
+/accepted/
+/quarantine/
+/staging/
+/out/
+/logs/
+.venv/
+
+# Quarto/R render intermediates (the release annual_report.html is committed on purpose)
+.quarto/
+*_files/
+report/*.html
