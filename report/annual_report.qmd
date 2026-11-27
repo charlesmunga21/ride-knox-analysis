@@ -1,0 +1,165 @@
+---
+title: "Ride Knox 2026 Annual Report"
+author: "Charles Munga Muiruri (cmuiruri)"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+<!--
+REPORT SKELETON (stage 6 of build_all.sh). The plumbing is wired: the extract
+reads, the audit numbers, the ledger table, the ledger closure check and the
+join-safety check. Every TODO is the analysis, which is yours. Delete this
+comment before submitting.
+
+The handoff rule: this document reads ONLY what the pipeline wrote to ../out/.
+No raw file, no database connection, no typed-in number anywhere in the prose.
+If out/ is missing, the first read_csv() fails and the render stops, which is
+exactly what the broken-handoff test expects.
+-->
+
+```{r}
+#| label: load-packages
+#| include: false
+library(tidyverse)
+library(broom)
+```
+
+```{r}
+#| label: helpers
+#| include: false
+# Formatting helpers for inline numbers (same as price_effect.qmd)
+num <- function(x, digits = 0) format(round(x, digits), big.mark = ",", nsmall = digits)
+pp  <- function(x) num(x, 1)
+
+ops_theme <- theme_minimal(base_size = 13) +
+  theme(
+    plot.title       = element_text(face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+dir.create("figs", showWarnings = FALSE)
+```
+
+```{r}
+#| label: read-extracts
+#| include: false
+# The SQL -> R handoff: every table below was written by sql/extracts.sql,
+# the loader (system_reconciliation.csv) or the intake stages (receipts).
+daily      <- read_csv("../out/daily_segments.csv",       show_col_types = FALSE)
+weather    <- read_csv("../out/weather_daily.csv",        show_col_types = FALSE)
+monthly    <- read_csv("../out/monthly_by_product.csv",   show_col_types = FALSE)
+capacity   <- read_csv("../out/capacity_by_year.csv",     show_col_types = FALSE)
+coverage   <- read_csv("../out/coverage.csv",             show_col_types = FALSE)
+exclusions <- read_csv("../out/view_exclusions.csv",      show_col_types = FALSE)
+ledger     <- read_csv("../out/system_reconciliation.csv", show_col_types = FALSE)
+gate       <- read_csv("../out/gate_receipts.csv",        show_col_types = FALSE)
+```
+
+```{r}
+#| label: check-ledger-closes
+#| include: false
+# The loader already refuses to finish if a file does not close. Re-check it
+# here, in the open: for every source file, the outcomes add up to its raw rows.
+closure <- ledger |>
+  group_by(source_file) |>
+  summarise(raw_rows = first(raw_rows), accounted = sum(rows), .groups = "drop")
+stopifnot(all(closure$raw_rows == closure$accounted))
+```
+
+```{r}
+#| label: audit-counts
+#| include: false
+per_file     <- ledger |> distinct(source_file, raw_rows)
+raw_total    <- sum(per_file$raw_rows)
+loaded_total <- ledger |> filter(action == "loaded") |> pull(rows) |> sum()
+excl_total   <- raw_total - loaded_total
+reportable   <- sum(coverage$reportable_trips)
+cov26        <- coverage |> filter(year == 2026)
+released     <- gate |> filter(verdict == "released")
+```
+
+*Reader note: written for the General Manager and the board. Code is hidden;
+every number in the prose is computed from the pipeline's extracts when the
+report is built.*
+
+## 1. What this system holds, and what it covers
+
+Across every source file the pipeline received
+**`r num(raw_total)` raw rows**: **`r num(loaded_total)`** loaded and
+**`r num(excl_total)`** excluded under named reasons, and the arithmetic
+closes file by file (table below). **`r num(reportable)`** trips meet the
+reporting standard. 2026 coverage ends on
+**`r format(as.Date(cov26$last_day), "%B %d, %Y")`**
+(last trip `r cov26$last_trip`).
+
+<!-- TODO: state your October / coverage policy in one sentence the board can
+     act on. The release reason recorded by the build is:
+     `r released$reason`. Follow it in every section below. -->
+
+```{r}
+#| label: ledger-table
+ledger |>
+  select(`Source file` = source_file, `Raw rows` = raw_rows,
+         Outcome = outcome, Action = action, Rows = rows) |>
+  knitr::kable(format.args = list(big.mark = ","), caption = paste0(
+    "System reconciliation ledger: every raw row of every source file, ",
+    "attributed to exactly one outcome."))
+```
+
+<!-- TODO: one or two sentences on what the warehouse refuses (the impossible:
+     end at or before start, missing start time, unknown or test stations) and
+     what the reporting view leaves out (out/view_exclusions.csv). -->
+
+## 2. The two-year picture
+
+<!-- TODO: your two-year monthly figure from `monthly` (both years, members vs
+     non-members via `segment`, October marked partial, Module 12 standards,
+     saved with ggsave() to figs/). -->
+
+## 3. The Integration Question: was the 2026 recovery riding, or weather?
+
+```{r}
+#| label: check-join-safety
+#| include: false
+# Join-safety check, before any model: the weather extract must hold one row
+# per date, or a join would duplicate days. The warehouse's PRIMARY KEY
+# guarantees it; verify it anyway.
+stopifnot(nrow(weather) == n_distinct(weather$date))
+stopifnot(nrow(daily) == n_distinct(daily$date))
+```
+
+<!-- TODO: the centerpiece, and yours. Following the decisions recorded for
+     this project:
+       - day-pass definition: non_member = casual + day_pass (the `segment`
+         column; 2025 had no Day Pass)
+       - comparable window: Jan 1 - Sep 30 in both years
+       - join daily to weather; show the row count before and after
+       - sentinel days (precip_in is NA): count them, list them, exclude them
+       - naive comparison first: raw mean daily non-member gap, 2026 vs 2025
+       - adjusted: lm() with tmax_f, precip_in, weekday and month controls;
+         report the year term with its 95% interval
+       - interpret: what the year term bundles (the Day Pass era, not the
+         Day Pass alone), and why the estimate moved from naive to adjusted
+       - one five-second figure, saved with ggsave() to figs/ -->
+
+## 4. Capacity, with each year's own denominators
+
+<!-- TODO: the capacity table from `capacity`. The docks are already
+     year-correct (docks_by_year reads station_docks on 1 July of each year:
+     S06 and S08 have 24 docks in 2025 and 32 in 2026; S25 exists only in
+     2026). Say so, and say which stations the board should watch. -->
+
+## 5. Memo to the General Manager
+
+<!-- TODO: 250-350 words, five parts (bottom line, evidence, interpretation
+     (labeled), limitations (at least four), recommendation). Every number
+     inline code, a denominator on every percentage, the verdict with its
+     range, the coverage caveat. Banned words: regression, coefficient,
+     p-value, model, database, schema, SQL, query, script, pipeline,
+     repository, CSV, render. -->
