@@ -300,3 +300,27 @@ WHERE outcome IS NULL;
 
 INSERT INTO bike_types (bike_type, description, introduced_on)
 VALUES ('cargo', 'cargo bike, downtown pilot at S01-S05, first seen in the July 2026 export', '2026-07-01');
+
+
+
+-- 4. WEATHER (Final Project)
+
+-- name: wx_load
+-- The vendor weather file arrives staged as stg_weather (pandas to_sql,
+-- untouched). Two known defects are handled in this one statement:
+--   duplicate dates   SELECT DISTINCT collapses exact copies only. If two
+--                     rows share a date but disagree, both survive the
+--                     DISTINCT and the PRIMARY KEY on weather.date refuses
+--                     the second, so the load fails loudly instead of
+--                     guessing which reading is true
+--   -99.9 sentinel    becomes NULL (no valid reading). The day is kept
+--                     because its temperatures are real. The Integration
+--                     Question counts and excludes these days itself
+-- The loader counts raw rows, distinct rows and sentinels for the ledger.
+
+INSERT INTO weather (date, tmax_f, tmin_f, precip_in)
+SELECT DISTINCT date,
+       tmax_f,
+       tmin_f,
+       CASE WHEN precip_in <= -99 THEN NULL ELSE precip_in END
+FROM stg_weather;
