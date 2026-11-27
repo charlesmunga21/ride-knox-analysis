@@ -1,137 +1,163 @@
-# Ride Knox Ridership Analysis, 2025–2026
+# Ride Knox Ridership Analysis: the handover
 
-**Headline:** Six months after launch, the Day Pass has brought non-member ridership
-back to within a few points of its pre-price-increase level, while member ridership
-kept growing on its own — the Day Pass isn't cannibalizing memberships.
+This repository is Ride Knox's whole analytical system in one place. A stranger
+can clone it, drop in the raw vendor files, run **one command**, and get
+everything back: the deliveries triaged, the warehouse rebuilt from nothing,
+every raw row accounted for, the annual report built, and the public page ready.
 
-## 2026 chapter: did the Day Pass work?
+- **Public site:** <https://charlesmunga21.github.io/ride-knox-analysis/>
+- **Annual report:** [`annual_report.html`](annual_report.html) (built by the system, served by Pages)
+- **Architecture:** [`docs/architecture.png`](docs/architecture.png), every stage, tool and handoff
+- **Why each tool:** [`TOOL-DEFENSE.md`](TOOL-DEFENSE.md)
 
-Counting casual riders alone, June 2026 ridership was still down 18% year over year.
-Counting casual riders plus the new day-pass riders together, non-member trips passed
-the 2025 baseline in May and reached +12% in June. Two of the capacity investments also
-worked: pressure at Hodges Library and the Student Union fell 31% after the dock
-expansions and the new Cumberland Ave & 22nd St station opened third-busiest system-wide.
+![Architecture](docs/architecture.png)
 
-![Non-member trips recovering toward the 2025 baseline](2026/charts/recovery_vs_2025.png)
+## Rebuild everything
 
-See [`2026/memo_2026.md`](2026/memo_2026.md) for the full board memo and
-[`2026/analysis_2026.ipynb`](2026/analysis_2026.ipynb) for the notebook.
+### 1. Prerequisites
 
-## 2025 chapter: what caused the decline
+| Tool | Tested version | Notes |
+| --- | --- | --- |
+| bash | Git Bash 5.2 (Windows) | any bash 4+; every script uses `#!/usr/bin/env bash` |
+| Python | 3.10 | `pip install -r requirements.txt` (pandas, openpyxl, matplotlib) |
+| sqlite3 (command line) | 3.53 | must be on `PATH` |
+| R | 4.5.1 | packages `tidyverse`, `broom` (install once from the R console) |
+| Quarto | 1.9 | ships with RStudio; on Windows add `C:/Program Files/RStudio/resources/app/bin/quarto/bin` to `PATH` |
 
-The July 2025 casual-ride price increase is what the 2026 chapter measures recovery
-against. Casual ridership fell off a cliff after the price increase, while member
-ridership followed a normal seasonal curve. Cumberland Ave & 17th St (Fort Sanders) had
-the highest arrivals per dock of any station; Sequoyah Hills Park had the lowest.
+`build_all.sh` checks every one of these first and stops with a clear message
+if anything is missing.
 
-![Arrivals per dock by station, 2025](2025/charts/2025_arrivals_per_dock.png)
+### 2. The raw files
 
-![Arrivals per dock by station, 2025](2025/charts/Low_pressure_arrivals_per_dock_2025.png)
-
-See [`2025/memo.md`](2025/memo.md) for the full memo and
-[`2025/analysis.ipynb`](2025/analysis.ipynb) for the notebook (this notebook also
-contains the year-over-year recovery comparison the 2026 chapter above summarizes).
-
-## Limitations
-
-A 2-minute trip is not a realistic minimum, even though it's used as the cleaning
-cutoff. Trips over 24 hours were excluded since bikes likely never docked. Six months of
-2026 data cannot fully separate the Day Pass effect from the 2025 price shock simply
-fading on its own, and without day-pass customer IDs, the recovery figure is an upper
-bound on riders, not a count of them.
-
-## Data
-
-Raw files are **not** in this repo (the golden rule: never edit raw data, never commit
-it). Request `trips_2025.csv`, `stations.xlsx`, `trips_2026_h1.csv`, and
-`stations_2026.xlsx` from the Ride Knox data team.
-
-`trips_2025.csv` / `trips_2026_h1.csv` — one row per trip:
-
-| column | type | notes |
-| ------------------------------- | -------- | ---------------------------------- |
-| trip_id | str | unique, T-series |
-| start_time / end_time | datetime | stored as text in the raw file |
-| start_station_id | str | joins to stations.station_id |
-| start_station_name | str | authoritative names in stations.xlsx |
-| end_station_id | str | ~3,800 missing in 2025 (kept and flagged) |
-| rider_type | str | member / casual in 2025; member / casual / day_pass in 2026 |
-| bike_type | str | classic / electric |
-
-`stations.xlsx` / `stations_2026.xlsx` — one row per station:
-
-| column | type | notes |
-| ------------------------------- | -------- | ---------------------------------- |
-| station_id | str | joins with trips at trips.start_station_id |
-| station_name | str | authoritative names |
-| neighborhood | str | area where the station is found |
-| latitude / longitude | float64 | geographical location |
-| docks | int64 | each station has a variable number of docks |
-| year_installed | int64 | 2025 file starts in 2022; 2026 file adds new 2026 stations |
-
-## How to run
-
-**Tools:** Python, pandas, matplotlib, openpyxl.
-
-**Setup:** `pip install -r requirements.txt`
-
-**2025 analysis:** place `trips_2025.csv`, `stations.xlsx`, `trips_2026_h1.csv`, and
-`stations_2026.xlsx` in `2025/`, then open `2025/analysis.ipynb` and Restart & Run All.
-
-**2026 analysis:** place the same four data files in `2026/`, then open
-`2026/analysis_2026.ipynb` and Restart & Run All.
-
-Each notebook reads its data files from its own folder, so a copy of the raw files
-(never committed) needs to sit next to whichever notebook you're running.
-
-## Repo structure
+Put these ten files in one folder (default `data/` in the repo root; any folder
+works through `DATA_DIR`). Request them from the Ride Knox data team.
 
 ```
-2025/
-  analysis.ipynb
-  memo.md
-  charts/
-2026/
-  analysis_2026.ipynb
-  memo_2026.md
-  charts/
-index.md
-RELEASE-NOTE.md
-PROJECT-LOG.md
-requirements.txt
-_config.yml
-.gitignore
+trips_2025.csv            trips_2026_h1.csv         trips_2026_07.csv
+trips_2026_08.csv         trips_2026_09.csv         trips_2026_09_resend.csv
+trips_2026_10.csv         stations.xlsx             stations_2026.xlsx
+weather_knoxville_daily.csv
 ```
 
-## Open questions for the fall
+Raw files are **never modified and never committed**: the build only reads
+copies, and `.gitignore` keeps them, the database, every working folder and
+every secret out of Git.
 
-- Without day-pass customer IDs, we can't tell recovered riders from new ones who never
-  rode before 2026 — worth asking the vendor to expose a pass ID.
-- The Day Pass launched in March; a full fall/winter cycle will tell us whether the
-  recovery holds outside the spring/summer season this data covers.
-- Bearden's per-dock use doubled in H1 2026 but is still last of 25 stations in absolute
-  terms — worth watching before committing to a relocation.
+### 3. The one command
 
-## Monday briefing
-
-```
-cp .env.example .env            # fill in RIDE_KNOX_API_KEY once
-export $(grep -v '^#' .env | xargs)
-source .venv/bin/activate
-./pipeline/run_briefing.sh 2025
+```bash
+./build_all.sh                         # raw files in ./data
+DATA_DIR=~/Downloads ./build_all.sh    # raw files anywhere else
 ```
 
-**Inputs:** `trips_2025.csv`, `stations.xlsx`, `ride_knox.db` (not in this repo; copy them
-into the repo root before running), plus the `RIDE_KNOX_API_KEY` environment variable.
+About two and a half minutes later the build prints a summary (also saved to
+`out/build_summary.txt`). After a build that changed the report, commit
+`annual_report.html` and `annual_report_figs/` so the public page shows the
+new version.
 
-**Outputs:** `out/station_pressure.csv`, `pipeline/latest_summary.txt` (committed),
-`logs/briefing.log`.
+**Configuration** (environment variables, all optional): `DATA_DIR` (default
+`data`), `RIDE_KNOX_DB` (default `ride_knox_wh.db`), `PYTHON` (default: the
+first of `python3`/`python` that has pandas), and the gate thresholds
+`RIDE_KNOX_MIN_ROWS` (15000), `RIDE_KNOX_MAX_MALFORMED` (100) and
+`RIDE_KNOX_MAX_DUPES` (1000).
 
-**Safe to re-run:** yes. Every stage overwrites its output with `>`/`.once` rather than
-appending, and the station-pressure query recomputes from `ride_knox.db` each time, so
-running it twice in a row produces byte-identical results — there is nothing to
-double-count.
+## What runs, in order
 
-**Fails if:** `trips_2025.csv` is missing or has more than `RIDE_KNOX_MAX_DUPES`
-(default 1,000) duplicate rows, `RIDE_KNOX_API_KEY` is unset, or `ride_knox.db` does not
-exist for the `sqlite3` stage.
+| Stage | Tool | Code | Reads | Writes |
+| --- | --- | --- | --- | --- |
+| 0 preflight + reset | Bash | `build_all.sh` | `DATA_DIR` | removes every old build product |
+| 1 deliver | Bash | `build_all.sh` | the 7 raw trip files | copies in `incoming/` |
+| 2 gate + policy | Bash | `pipeline/intake_gate.sh`, `pipeline/release_quarantine.sh` | `incoming/` | `accepted/`, `quarantine/`, `out/gate_receipts.csv` |
+| 3 repair | Bash | `pipeline/prepare_accepted.sh` | `accepted/` | `staging/`, `out/prepare_receipts.csv` |
+| 4 load | Python + SQL | `pipeline/load_warehouse.py` running `sql/schema.sql` and `sql/load.sql` | `staging/`, stations, weather, receipts | `ride_knox_wh.db`, `out/system_reconciliation.csv` |
+| 5 reporting layer | SQL | `pipeline/report_layer.sh` running `sql/views.sql` and `sql/extracts.sql` | `ride_knox_wh.db` | six extracts in `out/` |
+| 6 report | R + Quarto | `report/annual_report.qmd` | `out/` and nothing else | `report/annual_report.html`, `report/figs/` |
+| 7 publish | Bash | `build_all.sh` | the built report | `annual_report.html`, `annual_report_figs/` |
+| 8 summary | Bash | `build_all.sh` | every receipt | `out/build_summary.txt`, `logs/build_<time>.log` |
+
+Each tool owns one job: Bash triages, moves, counts and orchestrates; Python is
+the only code that writes to the database; SQL holds every rule, trip
+definition and aggregate; R holds the analysis and figures; Git carries it all;
+Pages publishes.
+
+## Where the receipts live
+
+| Question | File |
+| --- | --- |
+| What did the gate decide about each delivery, and was anything released? | `out/gate_receipts.csv` |
+| Which rows did the August repair change? | `out/prepare_receipts.csv` |
+| What happened to every raw row of every source file? | `out/system_reconciliation.csv` (also printed in the report) |
+| What did the last build do, and how long did each stage take? | `out/build_summary.txt`, `logs/build_<time>.log` |
+| Why was a particular row refused? | the `intake` table in `ride_knox_wh.db` keeps every raw row with its outcome |
+
+## The numbers a correct build produces
+
+| Check | Value |
+| --- | --- |
+| Gate | 5 accepted; `trips_2026_09.csv` quarantined (header mismatch); `trips_2026_10.csv` quarantined (too few rows), then released by policy |
+| Ledger | 515,536 raw rows = 484,397 loaded + 31,139 named exclusions; every file closes to the row |
+| Warehouse | 483,702 trips (2025: 248,990; 2026: 234,712) |
+| Reportable trips | 481,770 |
+
+The 2026 warehouse holds 396 fewer trips than the course's `rides_2026.csv`
+(235,108) on purpose: this warehouse refuses the impossible at the door (356
+trips that end at or before they start, 40 with no start time), where the
+starter pack stores them and filters them later. Both reach the same
+481,770 reportable trips. The reasoning is in `TOOL-DEFENSE.md`.
+
+## Safe to re-run
+
+**Yes.** Stage 0 deletes every build product (working folders, `out/`, the
+database, the last report) before anything else runs, so nothing from an
+earlier run can leak in or be counted twice. The same raw files always produce
+the same gate verdicts, ledger, warehouse and extracts. The only thing that
+changes between two builds is the report's date line.
+
+## Fails if
+
+- a tool is missing from `PATH` (bash, Python with pandas + openpyxl, sqlite3,
+  Rscript, quarto), or any of the ten raw files is missing from `DATA_DIR`;
+- a staged file's row count differs from what pandas reads (a row would vanish
+  without a name);
+- any source file's ledger does not close, or `migrate_trips` inserts a
+  different number of trips than the rules predicted (the load rolls back);
+- two weather rows share a date but disagree;
+- any SQL statement errors, or an extract comes out empty;
+- the report cannot find `out/` (deliberately: no extracts, no report).
+
+A quarantine is **not** a failure. A delivery the gate refuses is recorded in
+the receipts and counted in the ledger as held at the gate, and the build
+carries on with what was accepted.
+
+## Repository layout
+
+```
+build_all.sh               the one command
+pipeline/                  intake_gate.sh, release_quarantine.sh, prepare_accepted.sh,
+                           load_warehouse.py, report_layer.sh
+                           (+ the Week 10 briefing scripts, see below)
+sql/                       schema.sql, load.sql (the intake rules), views.sql,
+                           extracts.sql (+ reconciliation.sql, reports.sql, indexes.sql)
+report/annual_report.qmd   the annual report source
+annual_report.html         the published report (the one committed generated file)
+annual_report_figs/        the two figures the front page shows
+index.md, _config.yml      the GitHub Pages site
+docs/                      architecture diagram and the script that draws it
+TOOL-DEFENSE.md            why each tool
+REFLECTION.md              reflection and AI disclosure
+2025/, 2026/               the earlier chapters (notebooks and memos)
+```
+
+## Earlier chapters
+
+- [`2025/memo.md`](2025/memo.md): what caused the 2025 decline (the July 2025
+  price increase). Notebook: `2025/analysis.ipynb`.
+- [`2026/memo_2026.md`](2026/memo_2026.md): the six-month Day Pass verdict.
+  Notebook: `2026/analysis_2026.ipynb`.
+- [`DATA-DICTIONARY.md`](DATA-DICTIONARY.md): the raw file columns.
+- `project.ipynb`: the SQL module notebook that first ran `sql/schema.sql` and
+  `sql/load.sql` interactively. `pipeline/load_warehouse.py` now runs the same
+  statements unattended.
+- `pipeline/run_briefing.sh` and `pipeline/check_data.sh`: the Week 10 Monday
+  briefing. They are not part of `build_all.sh`; they need `RIDE_KNOX_API_KEY`
+  (see `.env.example`), and `run_briefing.sh` commits its own summary file.
