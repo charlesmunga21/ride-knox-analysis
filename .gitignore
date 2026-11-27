@@ -25,6 +25,7 @@ trips_2026_07.csv
 # Local/editor and scratch files
 .DS_Store
 /.vscode/settings.json
+.vs/
 /ANALYSIS
 
 # Assignment 12: R session files and generated figures
@@ -85,3 +86,7 @@ handover/
 .quarto/
 *_files/
 report/*.html
+
+# Final Project: figures the report saves while building (the published copies
+# live in annual_report_figs/, written by build_all.sh stage 7)
+report/figs/

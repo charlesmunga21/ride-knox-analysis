@@ -15,8 +15,10 @@ set -euo pipefail
 #   stage 5  reporting layer     report_layer.sh: views + out/*.csv extracts
 #   stage 6  render              quarto renders report/annual_report.qmd,
 #                                which reads out/ and nothing else
-#   stage 7  publish             copy the rendered report to the repo root,
-#                                the one committed generated file (Pages)
+#   stage 7  publish             copy the rendered report and its two figures
+#                                to the repo root (annual_report.html and
+#                                annual_report_figs/): the one committed,
+#                                generated release that GitHub Pages serves
 #   stage 8  summary             out/build_summary.txt
 #
 # Any failing stage stops every stage after it (set -e), and the exit trap
@@ -43,6 +45,8 @@ REFERENCE_FILES="stations.xlsx stations_2026.xlsx weather_knoxville_daily.csv"
 REPORT_QMD="report/annual_report.qmd"
 REPORT_HTML="report/annual_report.html"
 RELEASE_HTML="annual_report.html"
+RELEASE_FIGS="annual_report_figs"
+FIGURES="integration_verdict.png two_year_monthly.png"
 
 # ---- intake policy, as code ------------------------------------------------
 # Files the gate quarantines that this build deliberately releases, with the
@@ -88,7 +92,7 @@ say "tools: $PYTHON, sqlite3 $(sqlite3 --version | cut -d' ' -f1), R $(Rscript -
 say "inputs: 7 trip files + 3 reference files found in $DATA_DIR"
 
 # every build product goes; nothing from a previous run may leak into this one
-rm -rf incoming accepted quarantine staging out "$DB" "$REPORT_HTML" report/annual_report_files
+rm -rf incoming accepted quarantine staging out "$DB" "$REPORT_HTML" report/annual_report_files report/figs
 mkdir -p incoming out
 say "reset: removed incoming/ accepted/ quarantine/ staging/ out/ $DB and the last render"
 end
@@ -136,8 +140,15 @@ end
 # ---- stage 7: publish ---------------------------------------------------------------
 begin "7 publish"
 if [ "$RENDERED" = "yes" ]; then
+    # The release is replaced as a whole, so a figure dropped from the report
+    # cannot linger on the public page.
+    rm -rf "$RELEASE_FIGS"; mkdir -p "$RELEASE_FIGS"
+    for F in $FIGURES; do
+        [ -f "report/figs/$F" ] || fail "the report did not save report/figs/$F"
+        cp "report/figs/$F" "$RELEASE_FIGS/"
+    done
     cp "$REPORT_HTML" "$RELEASE_HTML"
-    say "copied the rendered report to $RELEASE_HTML (served by GitHub Pages; commit it with the build)"
+    say "published $RELEASE_HTML and $RELEASE_FIGS/ ($FIGURES); commit them with the build so Pages serves this version"
 else
     say "PENDING: no rendered report to publish"
 fi
