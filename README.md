@@ -18,7 +18,7 @@ every raw row accounted for, the annual report built, and the public page ready.
 
 | Tool | Tested version | Notes |
 | --- | --- | --- |
-| bash | Git Bash 5.2 (Windows) | any bash 4+; every script uses `#!/usr/bin/env bash` |
+| bash | Git Bash 5.3 (Windows) | any bash 4+; every script uses `#!/usr/bin/env bash` |
 | Python | 3.10 | `pip install -r requirements.txt` (pandas, openpyxl, matplotlib) |
 | sqlite3 (command line) | 3.53 | must be on `PATH` |
 | R | 4.5.1 | packages `tidyverse`, `broom` (install once from the R console) |
