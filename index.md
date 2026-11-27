@@ -1,26 +1,38 @@
 ---
 layout: default
 title: Ride Knox Ridership Analysis, 2025-2026
-description: Did the 2026 Day Pass bring non-member ridership back after the 2025 price increase?
+description: Was the 2026 recovery riders, or weather?
 ---
 
-## The verdict: the Day Pass worked
+## The verdict: the recovery was riders, not weather
 
-Six months after launch, the Day Pass has brought non-member ridership back to within
-a few points of its pre-price-increase level, while member ridership kept growing on
-its own — the Day Pass isn't cannibalizing memberships.
+After allowing for weather and the calendar, 2026 carried more non-member trips
+per day than 2025, and the gap is larger than the raw numbers suggest: 2026 was
+the cooler year, so the weather held it back rather than helping it.
 
-![Non-member trips recovering toward the 2025 baseline](2026/charts/recovery_vs_2025.png)
+![Extra non-member trips per day in 2026 versus 2025, raw and adjusted for weather, January to September](annual_report_figs/integration_verdict.png)
 
-## Read more
+*Non-members are single-ride riders plus Day Pass riders. Both years are compared
+from 1 January to 30 September, the last month fully delivered in 2026.*
 
-- [The 2025 report](2025/memo.md) — what caused the original decline
-- [The 2026 memo](2026/memo_2026.md) — the board memo behind the verdict above
-- [Release note](RELEASE-NOTE.md) — a plain-language summary for the Director of Operations
-- [README](README.md) — for the technically curious: data, notebooks, how to run
+## Read the story
 
-## Limitations
+- **[The 2026 Annual Report](annual_report.html)**: the full answer, the two-year
+  picture, station capacity, and the memo to the General Manager.
+- [The 2025 report](2025/memo.md): what caused the original decline after the
+  July 2025 price increase.
+- [The 2026 mid-year memo](2026/memo_2026.md): the six-month verdict on the Day
+  Pass that this report follows up.
+- [Release note](RELEASE-NOTE.md): the earlier plain-language summary for the
+  Director of Operations.
+- [README](README.md): how every number on this site is produced, for anyone who
+  needs to check it or rebuild it.
 
-Six months of 2026 data can't fully separate the Day Pass effect from the 2025 price
-shock simply fading on its own, and without day-pass customer IDs, the recovery figure
-above is an upper bound on riders, not a count of them.
+## Two years at a glance
+
+![Monthly trips in 2025 and 2026 for members and non-members](annual_report_figs/two_year_monthly.png)
+
+Members grew steadily in both years. Non-member trips fell sharply in July 2025,
+when the price increase took effect, and came back in 2026 once the Day Pass
+launched. October 2026 is shown hollow because that month's data is still
+incomplete.
