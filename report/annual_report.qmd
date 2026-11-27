@@ -298,7 +298,7 @@ day** than 2025 (95% interval `r pp(a_est$conf.low)` to
 `r num(integration_days$n[integration_days$year == "2025"])` days in 2025 and
 `r num(integration_days$n[integration_days$year == "2026"])` in 2026.
 
-**What is compared.** Non-member trips are single rides plus Day Pass rides.
+**What is compared.** Non-member trips are casual riders plus Day Pass rides.
 The Day Pass did not exist in 2025, so a 2026 Day Pass rider is the customer
 who would have bought single rides a year earlier; counting only single rides
 would mistake a switch between products for lost riders. The window is
@@ -320,7 +320,7 @@ sentinel_days |>
   knitr::kable(caption = "Days excluded: no valid rain reading (vendor sentinel -99.9).")
 ```
 
-**Raw gap first, then the honest one.** Without adjustment, 2026 averaged
+**Raw gap first and then the honest one.** Without adjustment, 2026 averaged
 `r pp(n_est$estimate)` more non-member trips per day (interval
 `r pp(n_est$conf.low)` to `r pp(n_est$conf.high)`). Holding high temperature,
 rain, day of week and month fixed, the gap grows to `r pp(a_est$estimate)` and
@@ -332,14 +332,14 @@ worked **against** 2026. The 2026 window averaged a high of
 each extra degree brings about `r pp(temp_slope)` more non-member trips a day.
 A cooler year hid part of its own growth; removing the weather difference
 uncovers it. If the recovery had been riding on weather, the adjusted gap
-would have shrunk toward zero. It did the opposite. Month and day of week
+would have shrunk toward zero but in this case, it only increased. Month and day of week
 explain most of the day-to-day swing, which is why the interval tightens.
 
 *What the year term bundles.* The `r pp(a_est$estimate)` is everything that
 differed between the two years apart from weather and the calendar: the Day
 Pass, the July 2025 price increase (in force for all of the 2026 window but
 only the last three months of 2025's), the new station S25, the extra docks at
-S06 and S08, and anything else that changed. It is the **Day Pass era**, not
+S06 and S08, and anything else that changed. It is the **Day Pass era**, and **not**
 the Day Pass alone. Members, who never bought a Day Pass, also ran
 `r pp(member_est$estimate)` more trips a day after the same adjustment
 (interval `r pp(member_est$conf.low)` to `r pp(member_est$conf.high)`), so part
@@ -347,27 +347,27 @@ of the gain is system-wide.
 
 *The single number averages three different situations.* The month-by-month
 residuals are not flat: 2026 sits below its prediction early in the year and
-above it late. Splitting the window by what was true in each year:
+above it later for the same year. Splitting the window by what was true in each year:
 
 - **January-February** (2026 at the new prices, no Day Pass yet; 2025 at the
   old prices): `r pp(per("Jan-Feb")$estimate)` trips a day
   (`r pp(per("Jan-Feb")$conf.low)` to `r pp(per("Jan-Feb")$conf.high)`), or
   `r pp(100 * per("Jan-Feb")$estimate / per("Jan-Feb")$base_2025)`% of 2025's
-  `r pp(per("Jan-Feb")$base_2025)` a day: the price increase, before anything
-  offset it.
-- **March-June** (Day Pass launched; 2025 still at the old prices):
+  `r pp(per("Jan-Feb")$base_2025)` a day: the price increase, before any
+  offset.
+- **March-June** (Day Pass launched in 2026; 2025 still at the old prices):
   `r pp(per("Mar-Jun")$estimate)` (`r pp(per("Mar-Jun")$conf.low)` to
   `r pp(per("Mar-Jun")$conf.high)`),
-  `r pp(100 * per("Mar-Jun")$estimate / per("Mar-Jun")$base_2025)`% of
+  `r pp(100 * per("Mar-Jun")$estimate / per("Mar-Jun")$base_2025)`% of 2025's
   `r pp(per("Mar-Jun")$base_2025)` a day.
 - **July-September** (both years at the new prices, the like-for-like
   comparison the July memo recommended): `r pp(per("Jul-Sep")$estimate)`
   (`r pp(per("Jul-Sep")$conf.low)` to `r pp(per("Jul-Sep")$conf.high)`),
-  `r pp(100 * per("Jul-Sep")$estimate / per("Jul-Sep")$base_2025)`% of
+  `r pp(100 * per("Jul-Sep")$estimate / per("Jul-Sep")$base_2025)`% of 2025's
   `r pp(per("Jul-Sep")$base_2025)` a day. In the same months single-ride trips
   alone ran `r pp(casual_jul_sep$estimate)` a day
-  (`r pp(casual_jul_sep$conf.low)` to `r pp(casual_jul_sep$conf.high)`):
-  riders moved to the Day Pass, and more riders came with them.
+  (`r pp(casual_jul_sep$conf.low)` to `r pp(casual_jul_sep$conf.high)`), which
+  shows that riders moved to the Day Pass, and more riders came with them.
 
 ```{r}
 #| label: fig-verdict
@@ -411,7 +411,7 @@ ggsave("figs/integration_verdict.png", fig_verdict, width = 8, height = 4.2, dpi
 #| include: false
 # Departures per dock PER DAY: 2025 covers the full year, 2026 stops on
 # 11 October, so per-dock totals would make 2026 look quieter than it was.
-# Days come from the coverage extract, never typed in.
+# Days come from the coverage extract and never typed in.
 cap <- capacity |>
   left_join(coverage |> select(year, days_with_trips), by = "year") |>
   mutate(per_day      = departures / days_with_trips,
@@ -424,8 +424,8 @@ s0608  <- cap_wide |> filter(station_id %in% c("S06", "S08"))
 s25    <- cap |> filter(station_id == "S25")
 ```
 
-The dock counts behind every number here are year-correct: each year is
-measured against the docks in place on 1 July of that year. Hodges Library
+The dock count each year is measured against the docks in 
+place on 1 July of that year. Hodges Library
 (S06) and the Student Union (S08) grew from `r s0608$docks_2025[1]` to
 `r s0608$docks_2026[1]` docks in February 2026, and Cumberland Ave & 22nd St
 (S25) opened in March 2026, so it has no 2025 figure. Because 2026 coverage
@@ -433,13 +433,13 @@ stops in October, stations are compared on departures per dock per day of
 coverage.
 
 The expansion did what it was meant to. Departures per day rose at both
-stations (Hodges Library `r pp(s0608$per_day_2025[1])` to
-`r pp(s0608$per_day_2026[1])`, Student Union `r pp(s0608$per_day_2025[2])` to
-`r pp(s0608$per_day_2026[2])`), yet each dock carried less: departures per
+stations from (Hodges Library `r pp(s0608$per_day_2025[1])` to
+`r pp(s0608$per_day_2026[1])`, Student Union from `r pp(s0608$per_day_2025[2])` to
+`r pp(s0608$per_day_2026[2])`). Yet departures per
 dock per day fell from `r pp(s0608$per_dock_day_2025[1])` to
 `r pp(s0608$per_dock_day_2026[1])` at Hodges Library and from
 `r pp(s0608$per_dock_day_2025[2])` to `r pp(s0608$per_dock_day_2026[2])` at
-the Student Union. More riders, less pressure.
+the Student Union. Shows that even with more riders, docks had less pressure.
 The stations to watch are the five busiest per dock in 2026, led by
 `r top26$station_name[1]` at `r pp(top26$per_dock_day[1])` departures per
 dock per day. S25's figure (`r pp(s25$per_dock_day)`) understates it, because
