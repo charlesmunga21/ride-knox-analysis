@@ -13,14 +13,10 @@ execute:
 ---
 
 <!--
-REPORT SKELETON (stage 6 of build_all.sh). The plumbing is wired: the extract
-reads, the audit numbers, the ledger table, the ledger closure check and the
-join-safety check. Every TODO is the analysis, which is yours. Delete this
-comment before submitting.
 
 The handoff rule: this document reads ONLY what the pipeline wrote to ../out/.
 No raw file, no database connection, no typed-in number anywhere in the prose.
-If out/ is missing, the first read_csv() fails and the render stops, which is
+If out/ is missing, the first read_csv() fails and the build stops, which is
 exactly what the broken-handoff test expects.
 -->
 
@@ -84,7 +80,7 @@ cov26        <- coverage |> filter(year == 2026)
 released     <- gate |> filter(verdict == "released")
 ```
 
-*Reader note: written for the General Manager and the board. Code is hidden;
+*Reader note: written for the General Manager and the board. Code is hidden and
 every number in the prose is computed from the pipeline's extracts when the
 report is built.*
 
@@ -98,9 +94,25 @@ reporting standard. 2026 coverage ends on
 **`r format(as.Date(cov26$last_day), "%B %d, %Y")`**
 (last trip `r cov26$last_trip`).
 
-<!-- TODO: state your October / coverage policy in one sentence the board can
-     act on. The release reason recorded by the build is:
-     `r released$reason`. Follow it in every section below. -->
+```{r}
+#| label: refusal-counts
+#| include: false
+outcome_rows <- function(codes) ledger |> filter(outcome %in% codes) |> pull(rows) |> sum()
+n_dupes     <- outcome_rows(c("duplicate_copy", "already_loaded"))
+n_impossible <- outcome_rows("end_not_after_start")
+n_missing   <- outcome_rows("missing_field")
+n_test      <- outcome_rows("test_station")
+n_held_file <- ledger |> filter(action == "quarantined", grepl("^quarantined_file", outcome)) |> pull(rows) |> sum()
+n_view_out  <- sum(exclusions$trips)
+n_over_24   <- exclusions |> filter(reason == "over_24_hours") |> pull(trips) |> sum()
+n_under_1   <- exclusions |> filter(reason == "under_1_minute") |> pull(trips) |> sum()
+```
+
+**Coverage policy.** The October 2026 delivery arrived incomplete. It is kept,
+because every trip in it is real, but October is reported as partial and every
+comparison between the two years stops on 30 September, which is the last month fully
+delivered in both. The build records that decision with the delivery
+("`r released$reason`"), so it cannot be changed quietly.
 
 ```{r}
 #| label: ledger-table
@@ -112,15 +124,70 @@ ledger |>
     "attributed to exactly one outcome."))
 ```
 
-<!-- TODO: one or two sentences on what the warehouse refuses (the impossible:
-     end at or before start, missing start time, unknown or test stations) and
-     what the reporting view leaves out (out/view_exclusions.csv). -->
+**What was refused, and what is stored but not counted.** The warehouse refuses
+what cannot be true and names every refusal: `r num(n_dupes)` repeated copies
+of trips already received, `r num(n_impossible)` trips that end at or before
+they start, `r num(n_missing)` rows missing a required field (the 14 July
+outage and the severed last row of the October delivery), and
+`r num(n_test)` trips from the vendor's test station. One whole delivery,
+`r num(n_held_file)` rows, was held at the door because its columns arrived in
+the wrong order; its corrected resend was loaded instead. Separately,
+`r num(n_view_out)` stored trips are kept but not counted in reports:
+`r num(n_over_24)` lasted longer than 24 hours (a bike nobody docked) and
+`r num(n_under_1)` lasted under a minute (a dock fumble, not a ride).
 
 ## 2. The two-year picture
 
-<!-- TODO: your two-year monthly figure from `monthly` (both years, members vs
-     non-members via `segment`, October marked partial, Module 12 standards,
-     saved with ggsave() to figs/). -->
+```{r}
+#| label: two-year-data
+#| include: false
+two_year <- monthly |>
+  mutate(month_date = ym(month)) |>
+  group_by(year, month_date, segment) |>
+  summarise(trips = sum(trips), .groups = "drop") |>
+  mutate(year    = factor(year),
+         mon     = month(month_date, label = TRUE),
+         partial = year == "2026" & month(month_date) == 10,
+         segment = recode(segment, member = "Members",
+                          non_member = "Non-members (single ride + Day Pass)"))
+jul <- function(y, seg) two_year |> filter(year == y, month(month_date) == 7, segment == seg) |> pull(trips)
+nm_jul_25 <- jul("2025", "Non-members (single ride + Day Pass)")
+nm_jun_25 <- two_year |> filter(year == "2025", month(month_date) == 6,
+                                segment == "Non-members (single ride + Day Pass)") |> pull(trips)
+nm_jul_26 <- jul("2026", "Non-members (single ride + Day Pass)")
+```
+
+Non-member trips fell from `r num(nm_jun_25)` in June 2025 to
+`r num(nm_jul_25)` in July 2025, the month the price increase took effect,
+and did not recover that year. In July 2026 they reached `r num(nm_jul_26)`.
+Members follow the same seasonal shape in both years, with no break at the
+price change, and ran above 2025 in every month from January to September. The October 2026 point is partial (data stops on
+`r format(as.Date(cov26$last_day), "%B %d")`) and is drawn hollow so it is not
+read as a collapse.
+
+```{r}
+#| label: fig-two-year
+#| fig-width: 9
+#| fig-height: 4.4
+#| fig-alt: "Monthly trips in 2025 and 2026, members and non-members in separate panels. Members follow the same seasonal curve in both years. Non-members drop sharply in July 2025 and stay low; in 2026 they run below 2025 in January and February and well above it from July to September. October 2026 is partial."
+fig_two_year <- ggplot(two_year, aes(mon, trips, colour = year, group = year)) +
+  geom_line(data = filter(two_year, !partial), linewidth = 0.9) +
+  geom_point(data = filter(two_year, !partial), size = 2.2) +
+  geom_point(data = filter(two_year, partial), size = 2.6, shape = 21,
+             fill = "white", stroke = 1.1, show.legend = FALSE) +
+  facet_wrap(~ segment) +
+  scale_colour_manual(values = c("2025" = "#eb6834", "2026" = "#2a78d6"), name = NULL) +
+  scale_y_continuous(labels = scales::label_comma(), limits = c(0, NA)) +
+  labs(title = "Members grew steadily; non-members fell in July 2025 and came back in 2026",
+       subtitle = "Reportable trips per month. Hollow point: October 2026 is partial (data to October 11).",
+       x = NULL, y = "Trips per month") +
+  ops_theme +
+  theme(legend.position = "top", legend.justification = "left",
+        plot.title.position = "plot",
+        axis.text.x = element_text(size = 9))
+fig_two_year
+ggsave("figs/two_year_monthly.png", fig_two_year, width = 9, height = 4.4, dpi = 200, bg = "white")
+```
 
 ## 3. The Integration Question: was the 2026 recovery riding, or weather?
 
@@ -129,37 +196,308 @@ ledger |>
 #| include: false
 # Join-safety check, before any model: the weather extract must hold one row
 # per date, or a join would duplicate days. The warehouse's PRIMARY KEY
-# guarantees it; verify it anyway.
+# guarantees it but verify it anyway.
 stopifnot(nrow(weather) == n_distinct(weather$date))
 stopifnot(nrow(daily) == n_distinct(daily$date))
 ```
 
-<!-- TODO: the centerpiece, and yours. Following the decisions recorded for
-     this project:
-       - day-pass definition: non_member = casual + day_pass (the `segment`
-         column; 2025 had no Day Pass)
-       - comparable window: Jan 1 - Sep 30 in both years
-       - join daily to weather; show the row count before and after
-       - sentinel days (precip_in is NA): count them, list them, exclude them
-       - naive comparison first: raw mean daily non-member gap, 2026 vs 2025
-       - adjusted: lm() with tmax_f, precip_in, weekday and month controls;
-         report the year term with its 95% interval
-       - interpret: what the year term bundles (the Day Pass era, not the
-         Day Pass alone), and why the estimate moved from naive to adjusted
-       - one five-second figure, saved with ggsave() to figs/ -->
+<!-- Integration Question (presented as *integration* in the code) -->
+
+```{r}
+#| label: integration-window
+#| include: false
+# Comparable window: 1 January to 30 September in BOTH years. 2026 coverage
+# stops on 11 October at 17:30, and October 2026 rests on the released partial
+# delivery, so the window ends with the last month fully delivered in both years.
+window <- daily |>
+  filter(format(date, "%m-%d") <= "09-30") |>
+  mutate(year = factor(year(date)))
+window_days <- count(window, year)
+
+# Join to audited weather. A left join keeps every trip day, and the row count
+# must not change (the weather table has one row per date).
+joined <- window |> left_join(weather, by = "date")
+stopifnot(nrow(joined) == nrow(window), !any(is.na(joined$tmax_f)))
+
+# Sentinel days: the vendor's -99.9 precipitation became NULL at the door,
+# so these days have no valid rain reading. They're counted, listed, and then excluded.
+sentinel_days <- joined |> filter(is.na(precip_in))
+
+integration <- joined |>
+  filter(!is.na(precip_in)) |>
+  mutate(weekday = wday(date, label = TRUE, week_start = 1),
+         month   = month(date, label = TRUE))
+integration_days <- count(integration, year)
+```
+
+```{r}
+#| label: integration-models
+#| include: false
+year_term <- function(fit) {
+  tidy(fit, conf.int = TRUE) |> filter(term == "year2026")
+}
+naive    <- lm(non_member ~ year, data = integration)
+adjusted <- lm(non_member ~ year + tmax_f + precip_in + weekday + month, data = integration)
+n_est <- year_term(naive)
+a_est <- year_term(adjusted)
+
+base_2025 <- mean(integration$non_member[integration$year == "2025"])
+yr_means  <- integration |> group_by(year) |>
+  summarise(tmax = mean(tmax_f), precip = mean(precip_in), .groups = "drop")
+temp_slope <- tidy(adjusted) |> filter(term == "tmax_f") |> pull(estimate)
+```
+
+```{r}
+#| label: check-residuals-by-month
+#| include: false
+# Habit from price_effect.qmd (R2): before interpreting a year term, look at
+# the residuals by month. If the gap between the years were constant, these
+# would hover near zero in every month.
+resid_month <- augment(adjusted, data = integration) |>
+  group_by(year, month) |>
+  summarise(mean_resid = mean(.resid), .groups = "drop")
+```
+
+```{r}
+#| label: integration-periods
+#| include: false
+# The residuals are not flat, so the single year term averages different
+# situations. Split the window by what was true in each year:
+#   Jan-Feb  2025 at the old prices, 2026 at the new prices, no Day Pass yet
+#   Mar-Jun  2025 at the old prices, 2026 at the new prices WITH the Day Pass
+#   Jul-Sep  both years at the new prices (July 2025 increase); 2026 adds the
+#            Day Pass. The like-for-like comparison the July memo asked for.
+integration <- integration |> mutate(period = case_when(month(date) <= 2 ~ "Jan-Feb",
+                                      month(date) <= 6 ~ "Mar-Jun",
+                                      TRUE             ~ "Jul-Sep"))
+by_period <- integration |>
+  group_by(period) |>
+  group_modify(~ {
+    fit <- lm(non_member ~ year + tmax_f + precip_in + weekday + month, data = .x)
+    year_term(fit) |>
+      mutate(days = nrow(.x),
+             base_2025 = mean(.x$non_member[.x$year == "2025"]))
+  }) |>
+  ungroup() |>
+  mutate(period = factor(period, levels = c("Jan-Feb", "Mar-Jun", "Jul-Sep")))
+per <- function(name) filter(by_period, period == name)
+
+# What happened to single-ride customers in the like-for-like months
+casual_jul_sep <- year_term(lm(casual ~ year + tmax_f + precip_in + weekday + month,
+                               data = filter(integration, period == "Jul-Sep")))
+# Members never bought a Day Pass. If they rose too, the year term carries
+# more than the Day Pass.
+member_est <- year_term(lm(member ~ year + tmax_f + precip_in + weekday + month, data = integration))
+```
+
+**Verdict: the recovery was riders, not weather.** Holding weather and the
+calendar fixed, 2026 ran **`r pp(a_est$estimate)` more non-member trips per
+day** than 2025 (95% interval `r pp(a_est$conf.low)` to
+`r pp(a_est$conf.high)`), on a 2025 base of `r pp(base_2025)` trips per day:
+**`r pp(100 * a_est$estimate / base_2025)`%** more, measured over
+`r num(integration_days$n[integration_days$year == "2025"])` days in 2025 and
+`r num(integration_days$n[integration_days$year == "2026"])` in 2026.
+
+**What is compared.** Non-member trips are single rides plus Day Pass rides.
+The Day Pass did not exist in 2025, so a 2026 Day Pass rider is the customer
+who would have bought single rides a year earlier; counting only single rides
+would mistake a switch between products for lost riders. The window is
+1 January to 30 September in both years: 2026 coverage stops on
+`r format(as.Date(cov26$last_day), "%B %d")`, and October 2026 rests on a
+delivery that arrived incomplete.
+
+**Before any comparison.** The `r num(nrow(window))` trip days in the window
+(`r num(window_days$n[1])` per year) were joined to the audited weather, and
+the join left the row count unchanged at `r num(nrow(joined))`, so no day was
+duplicated or lost. `r nrow(sentinel_days)` days carry the weather vendor's
+"no reading" marker for rain and are left out, because a day without a rain
+reading cannot be held fixed for rain:
+
+```{r}
+#| label: sentinel-table
+sentinel_days |>
+  transmute(Date = date, `Non-member trips` = non_member, `High (°F)` = tmax_f) |>
+  knitr::kable(caption = "Days excluded: no valid rain reading (vendor sentinel -99.9).")
+```
+
+**Raw gap first, then the honest one.** Without adjustment, 2026 averaged
+`r pp(n_est$estimate)` more non-member trips per day (interval
+`r pp(n_est$conf.low)` to `r pp(n_est$conf.high)`). Holding high temperature,
+rain, day of week and month fixed, the gap grows to `r pp(a_est$estimate)` and
+the interval narrows to `r pp(a_est$conf.low)` to `r pp(a_est$conf.high)`.
+
+*Interpretation.* The estimate moved **up**, not down, because the weather
+worked **against** 2026. The 2026 window averaged a high of
+`r pp(yr_means$tmax[2])`°F against `r pp(yr_means$tmax[1])`°F in 2025, and
+each extra degree brings about `r pp(temp_slope)` more non-member trips a day.
+A cooler year hid part of its own growth; removing the weather difference
+uncovers it. If the recovery had been riding on weather, the adjusted gap
+would have shrunk toward zero. It did the opposite. Month and day of week
+explain most of the day-to-day swing, which is why the interval tightens.
+
+*What the year term bundles.* The `r pp(a_est$estimate)` is everything that
+differed between the two years apart from weather and the calendar: the Day
+Pass, the July 2025 price increase (in force for all of the 2026 window but
+only the last three months of 2025's), the new station S25, the extra docks at
+S06 and S08, and anything else that changed. It is the **Day Pass era**, not
+the Day Pass alone. Members, who never bought a Day Pass, also ran
+`r pp(member_est$estimate)` more trips a day after the same adjustment
+(interval `r pp(member_est$conf.low)` to `r pp(member_est$conf.high)`), so part
+of the gain is system-wide.
+
+*The single number averages three different situations.* The month-by-month
+residuals are not flat: 2026 sits below its prediction early in the year and
+above it late. Splitting the window by what was true in each year:
+
+- **January-February** (2026 at the new prices, no Day Pass yet; 2025 at the
+  old prices): `r pp(per("Jan-Feb")$estimate)` trips a day
+  (`r pp(per("Jan-Feb")$conf.low)` to `r pp(per("Jan-Feb")$conf.high)`), or
+  `r pp(100 * per("Jan-Feb")$estimate / per("Jan-Feb")$base_2025)`% of 2025's
+  `r pp(per("Jan-Feb")$base_2025)` a day: the price increase, before anything
+  offset it.
+- **March-June** (Day Pass launched; 2025 still at the old prices):
+  `r pp(per("Mar-Jun")$estimate)` (`r pp(per("Mar-Jun")$conf.low)` to
+  `r pp(per("Mar-Jun")$conf.high)`),
+  `r pp(100 * per("Mar-Jun")$estimate / per("Mar-Jun")$base_2025)`% of
+  `r pp(per("Mar-Jun")$base_2025)` a day.
+- **July-September** (both years at the new prices, the like-for-like
+  comparison the July memo recommended): `r pp(per("Jul-Sep")$estimate)`
+  (`r pp(per("Jul-Sep")$conf.low)` to `r pp(per("Jul-Sep")$conf.high)`),
+  `r pp(100 * per("Jul-Sep")$estimate / per("Jul-Sep")$base_2025)`% of
+  `r pp(per("Jul-Sep")$base_2025)` a day. In the same months single-ride trips
+  alone ran `r pp(casual_jul_sep$estimate)` a day
+  (`r pp(casual_jul_sep$conf.low)` to `r pp(casual_jul_sep$conf.high)`):
+  riders moved to the Day Pass, and more riders came with them.
+
+```{r}
+#| label: fig-verdict
+#| fig-width: 8
+#| fig-height: 4.2
+#| fig-alt: "Extra non-member trips per day in 2026 versus 2025. Raw gap and weather-adjusted gap over January to September are both positive; the adjusted gap is larger. By period, January-February is negative, March-June is modestly positive, and July-September is strongly positive."
+est <- bind_rows(
+  n_est |> mutate(label = "Raw gap, Jan-Sep", kind = "raw"),
+  a_est |> mutate(label = "Weather-adjusted, Jan-Sep", kind = "headline"),
+  by_period |> arrange(period) |>
+    mutate(label = paste0("Weather-adjusted, ", period), kind = "period")
+) |>
+  mutate(label = factor(label, levels = rev(label)))
+
+fig_verdict <- ggplot(est, aes(x = estimate, y = label, colour = kind)) +
+  geom_vline(xintercept = 0, colour = "grey55", linewidth = 0.4) +
+  geom_errorbarh(aes(xmin = conf.low, xmax = conf.high), height = 0, linewidth = 1.6) +
+  geom_point(size = 3.4) +
+  geom_text(aes(label = sprintf("%+.0f", estimate)), vjust = -1.1,
+            colour = "grey20", size = 3.6) +
+  scale_colour_manual(values = c(raw = "grey55", headline = "#184f95", period = "#5598e7"),
+                      guide = "none") +
+  labs(
+    title    = sprintf("Adjusted for weather, 2026 ran %+.0f non-member trips a day",
+                       a_est$estimate),
+    subtitle = "2026 minus 2025, with 95% intervals. Jan 1 - Sep 30 in both years.",
+    x = "Extra non-member trips per day (2026 minus 2025)", y = NULL,
+    caption = "Non-member = single ride + Day Pass. Adjusted for high temperature, rain, day of week and month."
+  ) +
+  ops_theme +
+  theme(panel.grid.major.y = element_blank(),
+        plot.title.position = "plot", plot.caption.position = "plot")
+fig_verdict
+ggsave("figs/integration_verdict.png", fig_verdict, width = 8, height = 4.2, dpi = 200, bg = "white")
+```
 
 ## 4. Capacity, with each year's own denominators
 
-<!-- TODO: the capacity table from `capacity`. The docks are already
-     year-correct (docks_by_year reads station_docks on 1 July of each year:
-     S06 and S08 have 24 docks in 2025 and 32 in 2026; S25 exists only in
-     2026). Say so, and say which stations the board should watch. -->
+```{r}
+#| label: capacity-data
+#| include: false
+# Departures per dock PER DAY: 2025 covers the full year, 2026 stops on
+# 11 October, so per-dock totals would make 2026 look quieter than it was.
+# Days come from the coverage extract, never typed in.
+cap <- capacity |>
+  left_join(coverage |> select(year, days_with_trips), by = "year") |>
+  mutate(per_day      = departures / days_with_trips,
+         per_dock_day = departures / docks / days_with_trips)
+cap_wide <- cap |>
+  select(year, station_id, station_name, docks, per_day, per_dock_day) |>
+  pivot_wider(names_from = year, values_from = c(docks, per_day, per_dock_day))
+top26  <- cap |> filter(year == 2026) |> slice_max(per_dock_day, n = 5)
+s0608  <- cap_wide |> filter(station_id %in% c("S06", "S08"))
+s25    <- cap |> filter(station_id == "S25")
+```
+
+The dock counts behind every number here are year-correct: each year is
+measured against the docks in place on 1 July of that year. Hodges Library
+(S06) and the Student Union (S08) grew from `r s0608$docks_2025[1]` to
+`r s0608$docks_2026[1]` docks in February 2026, and Cumberland Ave & 22nd St
+(S25) opened in March 2026, so it has no 2025 figure. Because 2026 coverage
+stops in October, stations are compared on departures per dock per day of
+coverage.
+
+The expansion did what it was meant to. Departures per day rose at both
+stations (Hodges Library `r pp(s0608$per_day_2025[1])` to
+`r pp(s0608$per_day_2026[1])`, Student Union `r pp(s0608$per_day_2025[2])` to
+`r pp(s0608$per_day_2026[2])`), yet each dock carried less: departures per
+dock per day fell from `r pp(s0608$per_dock_day_2025[1])` to
+`r pp(s0608$per_dock_day_2026[1])` at Hodges Library and from
+`r pp(s0608$per_dock_day_2025[2])` to `r pp(s0608$per_dock_day_2026[2])` at
+the Student Union. More riders, less pressure.
+The stations to watch are the five busiest per dock in 2026, led by
+`r top26$station_name[1]` at `r pp(top26$per_dock_day[1])` departures per
+dock per day. S25's figure (`r pp(s25$per_dock_day)`) understates it, because
+it is divided by every 2026 day although it opened on 1 March.
+
+```{r}
+#| label: capacity-table
+cap_wide |>
+  filter(station_id %in% c(top26$station_id, "S06", "S08")) |>
+  arrange(desc(per_dock_day_2026)) |>
+  transmute(Station = paste(station_id, station_name),
+            `Docks 2025` = docks_2025, `Docks 2026` = docks_2026,
+            `Per dock per day 2025` = round(per_dock_day_2025, 1),
+            `Per dock per day 2026` = round(per_dock_day_2026, 1)) |>
+  knitr::kable(caption = paste0(
+    "Departures per dock per day of coverage, each year against its own docks ",
+    "(2025: ", coverage$days_with_trips[coverage$year == 2025], " days; 2026: ",
+    coverage$days_with_trips[coverage$year == 2026], " days)."))
+```
 
 ## 5. Memo to the General Manager
 
-<!-- TODO: 250-350 words, five parts (bottom line, evidence, interpretation
-     (labeled), limitations (at least four), recommendation). Every number
-     inline code, a denominator on every percentage, the verdict with its
-     range, the coverage caveat. Banned words: regression, coefficient,
-     p-value, model, database, schema, SQL, query, script, pipeline,
-     repository, CSV, render. -->
+**To:** General Manager  **From:** Charles Munga Muiruri  **Re:** Was the 2026 recovery riders or weather?
+
+**Bottom line.** Riders. After allowing for weather and the calendar, 2026
+carried `r pp(a_est$estimate)` more non-member trips per day than 2025
+(likely range `r pp(a_est$conf.low)` to `r pp(a_est$conf.high)`), which is
+`r pp(100 * a_est$estimate / base_2025)`% above 2025's `r pp(base_2025)` per day.
+
+**Evidence.** The comparison covers 1 January to 30 September in both years,
+`r num(integration_days$n[integration_days$year == "2025"])` days in 2025 and
+`r num(integration_days$n[integration_days$year == "2026"])` in 2026. Before allowing for
+weather the gap was smaller, `r pp(n_est$estimate)` per day, because 2026 was
+cooler with an average high of `r pp(yr_means$tmax[2])`°F against
+`r pp(yr_means$tmax[1])`°F in 2025. From July to September, when both years carried
+the new prices, 2026 ran `r pp(per("Jul-Sep")$estimate)` more non-member trips
+per day, `r pp(100 * per("Jul-Sep")$estimate / per("Jul-Sep")$base_2025)`% above
+2025's `r pp(per("Jul-Sep")$base_2025)`.
+
+**Interpretation (labeled).** The gain belongs to the Day Pass era, not to
+the Day Pass alone: the new prices, station S25 and the added campus docks all
+changed at the same time. Members, who cannot buy a Day Pass, also rose by
+`r pp(member_est$estimate)` trips per day. The weather held 2026
+back, so the true gain is larger than the raw gap suggests.
+
+**Limitations.**
+
+1. This compares two years; it cannot prove what caused the change.
+2. 2026 data stops on `r format(as.Date(cov26$last_day), "%B %d")`; October
+   to December are not yet known.
+3. `r nrow(sentinel_days)` days without a valid rain reading were left out.
+4. Weather here means daily high and rain only; wind, heat index and campus
+   events are not measured.
+5. January and February 2026 ran `r pp(abs(per("Jan-Feb")$estimate))` trips
+   per day below 2025, `r pp(abs(100 * per("Jan-Feb")$estimate / per("Jan-Feb")$base_2025))`%
+   under its `r pp(per("Jan-Feb")$base_2025)`, before the Day Pass existed.
+
+**Recommendation.** Keep the Day Pass, and judge it on July to September
+comparisons, when both years carry the same prices. Watch January and February
+2027, the months that were weakest before it existed, and repeat this
+comparison once the October to December deliveries arrive.
