@@ -1,0 +1,8 @@
+# Shell scripts must keep LF endings on every checkout (Windows included):
+# bash refuses CRLF scripts ("$'\r': command not found"), which would break
+# build_all.sh in a fresh clone on a machine with core.autocrlf=true.
+*.sh  text eol=lf
+*.sql text eol=lf
+*.py  text eol=lf
+*.R   text eol=lf
+*.qmd text eol=lf
