@@ -17,16 +17,9 @@ analysis at the end.
 
 ## AI disclosure
 
-I used a generative AI tool (Claude Code) throughout this project. It profiled
-the raw files; adapted the starter pack's gate, release and repair scripts;
-turned my SQL-module notebook loader into `pipeline/load_warehouse.py`; wrote the
-weather rules, the `docks_by_year` view, `sql/extracts.sql`,
-`pipeline/report_layer.sh` and `build_all.sh`; and drafted the annual report's
-analysis sections, `index.md`, the README's handover text, `TOOL-DEFENSE.md`,
-the architecture diagram and the presentation slides. I made the decisions:
-keeping my own schema, intake rules and ledger as the core of the system and
-my "refuse the impossible" warehouse philosophy over the starter pack's; the
-intake policies for each delivery; the January to September comparison window;
-and the commit-by-commit structure of the work. I reviewed every piece, edited
-the report's wording, and checked the build, the clean-clone test and the
-broken-handoff test results myself.
+I used a generative AI tool (Claude Code and VS code copilot) in this project. These tools
+were useful for developing the handoff designs and troubleshooting errors at the tool boundary.
+Specifically, reveiwing code snippets and adopting my existing course projects to the provided
+final project starter pack. The decisions to keep my own schema, intake rules and ledger as the 
+core of the system and the intake policies for each delivery are my own. I reviewed every piece 
+of the design and made the decision to publish.
