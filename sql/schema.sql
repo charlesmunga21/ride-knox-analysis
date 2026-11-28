@@ -154,3 +154,24 @@ CREATE TABLE intake (
     bike_type           TEXT,
     outcome             TEXT REFERENCES outcome_codes(outcome)
 );
+
+
+-- name: create_weather
+-- AUDITED DAILY WEATHER (Final Project). One row per calendar day, filled
+-- from the vendor file staged as stg_weather by wx_load in load.sql.
+-- Same design rules as the trip tables:
+--   date          PRIMARY KEY refuses a second reading for the same day,
+--                 so two duplicate dates that DISAGREE stop the load
+--                 instead of letting one silently win
+--   precip_in     NULL means "no valid reading". The vendor's -99.9
+--                 sentinel is IMPOSSIBLE (negative rain), so it is never
+--                 stored as a number. CHECK refuses any negative that
+--                 staging failed to neutralize
+--   tmin <= tmax  a day cannot be colder at its high than at its low
+CREATE TABLE weather (
+    date       TEXT PRIMARY KEY CHECK (date LIKE '____-__-__'),
+    tmax_f     REAL NOT NULL,
+    tmin_f     REAL NOT NULL,
+    precip_in  REAL CHECK (precip_in IS NULL OR precip_in >= 0),
+    CHECK (tmin_f <= tmax_f)
+);
