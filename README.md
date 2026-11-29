@@ -6,7 +6,7 @@ everything back: the deliveries triaged, the warehouse rebuilt from nothing,
 every raw row accounted for, the annual report built, and the public page ready.
 
 - **Public site:** <https://charlesmunga21.github.io/ride-knox-analysis/>
-- **Annual report:** [`annual_report.html`](annual_report.html) (built by the system, served by Pages)
+- **Annual report:** [`annual_report.html`](https://charlesmunga21.github.io/ride-knox-analysis/annual_report.html)(built by the system, served by Pages)
 - **Architecture:** [`docs/architecture.png`](docs/architecture.png), every stage, tool and handoff
 - **Why each tool:** [`TOOL-DEFENSE.md`](TOOL-DEFENSE.md)
 
